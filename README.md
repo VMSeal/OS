@@ -1,2 +1,3 @@
-# os
-Monorepo hosting the Alpine-based distribution used for VMSeal.
+# VMSeal/OS
+
+Repository hosting the Alpine Linux-based distribution tailored for VMSeal.

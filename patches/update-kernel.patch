@@ -1,0 +1,21 @@
+diff --git a/update-kernel.in b/update-kernel.in
+index b56ad4b..e027594 100644
+--- a/update-kernel.in
++++ b/update-kernel.in
+@@ -377,6 +377,16 @@ fi
+ $MOCK mkinitfs $MKINITFS_ARGS -q -b $ROOTFS -F "$features base squashfs" \
+ 	-o "$STAGING/initramfs-$FLAVOR" "$KVER"
+ 
++# hack: for some reason the flavour gets appended twice to
++#       the archive as a suffix instead of once?
++#
++#       should do the trick for now, but hacks should not be
++#       relied upon.
++#
++if [ -e "$BOOT/vmlinuz-$FLAVOR-$FLAVOR" ]; then
++	mv "$BOOT/vmlinuz-$FLAVOR-$FLAVOR" "$BOOT/vmlinuz-$FLAVOR"
++fi
++
+ for file in System.map config vmlinuz; do
+ 	cp "$BOOT/$file-$KVER" "$STAGING" 2>/dev/null \
+ 		|| cp "$BOOT/$file-$FLAVOR" "$STAGING" 2>/dev/null \

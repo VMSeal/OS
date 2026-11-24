@@ -1,0 +1,49 @@
+services:
+    abuild-checksum:
+        build: 
+            context: .
+            dockerfile: ./docker/abuild/Dockerfile
+        volumes:
+            - repo:/VMSealOS
+        command: ["abuild", "checksum"]
+        working_dir: /VMSealOS/aports/main/linux-vmseal
+    abuild-build:
+        build:
+            context: .
+            dockerfile: ./docker/abuild/Dockerfile
+        volumes:
+            - repo:/VMSealOS
+            - packages:/home/developer/packages
+        command: "sh -c 'abuild deps && abuild -r'"
+        working_dir: /VMSealOS/aports/main/linux-vmseal
+    kernel-config:
+        build: 
+            context: .
+            dockerfile: ./docker/abuild/Dockerfile
+        volumes:
+            - repo:/VMSealOS
+        command: "sh -c 'cp ../../$KCONFIG_FILENAME .config && cd ../.. && abuild deps && cd - && ARCH=$K_ARCH make nconfig'"
+        working_dir: /VMSealOS/aports/main/linux-vmseal/src/linux-7.3
+        tty: true
+        stdin_open: true
+        attach: false
+    abuild-setup-only:
+        build:
+            context: .
+            dockerfile: ./docker/abuild/Dockerfile
+        volumes:
+            - repo:/VMSealOS
+        command: "sh -c 'abuild fetch && abuild unpack && abuild prepare'"
+        working_dir: /VMSealOS/aports/main/linux-vmseal
+    mkimage:
+        build:
+            context: .
+            dockerfile: ./docker/mkimage/Dockerfile
+        volumes:
+            - iso:/ISO
+        command: "sh -c './mkimage.sh --profile vmseal --outdir ./iso --repository https://packages.vmseal.org/main --repository https://dl-cdn.alpinelinux.org/alpine/v3.24/main'"
+ 
+volumes:
+    repo:
+    packages:
+    iso:
