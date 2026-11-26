@@ -5,7 +5,7 @@ profile_vmseal() {
     initfs_features="ata base bootchart cdrom dhcp ext4 mmc scsi squashfs usb virtio"
     modloop_sign=yes
     grub_mod="all_video disk part_gpt part_msdos linux normal configfile search search_label efi_gop fat iso9660 cat echo ls test true help gzio"
-    apks="alpine-base apk-cron busybox dhcpcd doas e2fsprogs kbd-bkeymaps network-extras openssl tzdata wget"
+    apks="alpine-base busybox dhcpcd doas e2fsprogs kbd-bkeymaps openssl tzdata"
     apkovl="genapkovl-vmseal.sh"
     hostname="vmseal.internal"
     output_format="iso"

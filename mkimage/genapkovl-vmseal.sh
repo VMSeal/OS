@@ -113,13 +113,16 @@ apk update && apk upgrade
 mount /dev/vdb3 /mnt
 
 mkdir -p /mnt/etc
+mkdir -p /mnt/etc/runlevels/default
 mkdir -p /mnt/usr/lib
+mkdir -p /mnt/etc/lightdm/
+mkdir -p /mnt/etc/local.d
 
 cat > /mnt/etc/os-release <<__EOF__
 NAME="VMSeal/OS"
 ID=alpine-vmseal
-VERSION_ID=1
-PRETTY_NAME="VMSeal/OS 1"
+VERSION_ID=edge
+PRETTY_NAME="VMSeal/OS"
 HOME_URL="https://vmseal.org"
 BUG_REPORT_URL="https://github.com/VMSeal/os/issues"
 __EOF__
@@ -130,9 +133,6 @@ permit nopass :wheel cmd /sbin/poweroff
 permit nopass :wheel cmd /sbin/apk args update
 permit nopass :wheel cmd /sbin/apk args upgrade
 __EOF__
-
-# chroot /mnt passwd -l root
-# chroot /mnt passwd -l vmseal
 
 cat > /mnt/etc/sysctl.conf <<__EOF__
 kernel.kptr_restrict = 2
@@ -145,6 +145,38 @@ Welcome to VMSeal/OS!
 VMSeal/OS is derived from Alpine Linux, and hence supports all of Alpine's
 tools and utilities like APK, etc.
 __EOF__
+
+cat > /mnt/etc/lightdm/lightdm.conf <<__EOF__
+[LightDM]
+# ...
+
+[Seat:*]
+autologin-user=vmseal
+autologin-user-timeout=0
+autologin-in-background=false
+autologin-session=xfce
+__EOF__
+
+rc-update add local
+cp /etc/runlevels/default/local /mnt/etc/runlevels/default/local
+
+cat > /mnt/etc/local.d/postinstall.start <<__EOF__
+
+## -- This script runs AFTER VMSeal/OS has been installed to disk! --
+
+# run once
+rm -f /etc/local.d/postinstall.start
+rm -f /etc/runlevels/default/local
+
+passwd -l root   || true
+passwd -l vmseal || true
+
+BROWSER=chromium setup-desktop xfce
+
+/sbin/reboot
+__EOF__
+
+chmod +x /mnt/etc/local.d/postinstall.start
 
 umount /mnt
 
