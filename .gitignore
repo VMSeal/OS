@@ -2,6 +2,8 @@ keys/
 packages/
 iso/
 
+# no need to keep old config when we have VCS
+vmseal.aarch64.config.old
 
 .DS_Store
 .idea
