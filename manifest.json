@@ -18,7 +18,8 @@
         ],
         "repositories": [
             "https://packages.vmseal.org/main",
-            "https://dl-cdn.alpinelinux.org/alpine/v3.24/main"
+            "https://dl-cdn.alpinelinux.org/alpine/v3.24/main",
+            "https://dl-cdn.alpinelinux.org/alpine/v3.24/community"
         ],
         "kernel": {
             "cmdline": "modules=loop,squashfs,sd-mod,usb-storage quiet console=tty0",

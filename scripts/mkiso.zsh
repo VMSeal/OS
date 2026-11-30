@@ -87,7 +87,8 @@ function task::apkindex {
 function task::overlay {
     cp -R "$_root_dir"/"$_build_overlay_dir" "$WORKDIR"
 
-    # replace any placeholder values here, etc...
+    sed -i 's$%APK_REPOS%$'"$_build_repos"'$' \
+        "$WORKDIR"/"$_build_overlay_dir"/etc/local.d/livesetup.start
 
     local hostname
     hostname="$(cat "$_root_dir"/"$_build_overlay_dir"/etc/hostname | tr -d $'\n')"

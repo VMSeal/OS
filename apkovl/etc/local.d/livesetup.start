@@ -1,5 +1,8 @@
 #!/bin/sh
 
+newline='
+'
+
 set -o errexit
 set -o nounset
 
@@ -35,10 +38,10 @@ EOF
 
 ### doas.conf
 cat > /mnt/etc/doas.conf <<EOF
-permit nopass :wheel cmd /sbin/reboot
-permit nopass :wheel cmd /sbin/poweroff
-permit nopass :wheel cmd /sbin/apk args update
-permit nopass :wheel cmd /sbin/apk args upgrade
+permit nopass vmseal cmd /sbin/reboot
+permit nopass vmseal cmd /sbin/poweroff
+permit nopass vmseal cmd /sbin/apk args update
+permit nopass vmseal cmd /sbin/apk args upgrade
 EOF
 
 ### sysctl hardening
@@ -49,6 +52,8 @@ EOF
 
 ### /etc/hostname
 cp /etc/hostname /mnt/etc/hostname
+
+### APK repos
 
 ### Xfce
 mkdir -p /mnt/etc/lightdm
@@ -80,10 +85,44 @@ set -o nounset
 rm -f /etc/local.d/postinstall.start
 rm -f /etc/runlevels/default/local
 
+chown root:root /etc/doas.conf
+chmod      0400 /etc/doas.conf
+rm -rf /etc/doas.d/*
+
 passwd -l root   || true
 passwd -l vmseal || true
 
 BROWSER=chromium setup-desktop xfce
+
+mkdir -p /home/vmseal/.config/autostart
+mkdir -p /home/vmseal/.scripts
+
+cat > /home/vmseal/.scripts/xfce_init.sh <<__EOF__
+#!/bin/sh
+
+xfconf-query -c xsettings -p /Gdk/WindowScalingFactor -s 2             || true
+xfconf-query -c xfwm4     -p /general/theme           -s Default-xhdpi || true
+__EOF__
+
+cat > /home/vmseal/.config/autostart/xfce_init.desktop <<__EOF__
+[Desktop Entry]
+Version=1.0
+Name=VMSeal Xfce Init
+Type=Application
+Exec=/home/vmseal/.scripts/xfce_init.sh
+Terminal=false
+StartupNotify=false
+Hidden=false
+__EOF__
+
+chown -R vmseal /home/vmseal/.config
+chown -R vmseal /home/vmseal/.scripts
+
+chmod +x /home/vmseal/.scripts/xfce_init.sh
+
+# Fix APK repos
+echo "%APK_REPOS%" | tr ' ' "$newline" > /etc/apk/repositories
+
 /sbin/reboot
 EOF
 

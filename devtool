@@ -114,7 +114,7 @@ function command::kernel::build {
         mkdir "$SCRIPT_DIR"/packages
     fi
 
-    docker compose cp build:/home/developer/packages/main "$SCRIPT_DIR"/packages
+    docker compose cp build:/home/developer/packages/ "$SCRIPT_DIR"/packages
 }
 
 function command::iso::build {

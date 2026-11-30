@@ -11,8 +11,9 @@ services:
         build:
             context: .
             dockerfile: ./Dockerfile.abuild
-        command: ["abuild", "-r"]
-        working_dir: /VMSealOS/aports/main/linux-vmseal
+        volumes:
+            - ./scripts:/scripts
+        command: ["/scripts/kbuild.zsh"]
     nconfig:
         build: 
             context: .
