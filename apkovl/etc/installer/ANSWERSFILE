@@ -1,0 +1,18 @@
+KEYMAPOPTS=none
+HOSTNAMEOPTS=vmseal.internal
+DEVDOPTS=mdev
+INTERFACESOPTS="auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp"
+DNSOPTS="-d example.com 9.9.9.9"
+TIMEZONEOPTS="UTC"
+PROXYOPTS=none
+NTPOPTS=busybox
+APKREPOSOPTS="-1 https://packages.vmseal.org/main"
+USEROPTS="-a -g audio,video,netdev vmseal"
+SSHDOPTS=none
+XENDOM0OPTS=none
+DISKOPTS="-m sys -k vmseal /dev/vdb"
+LBUOPTS=none

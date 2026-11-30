@@ -1,0 +1,56 @@
+{
+    "name": "VMSeal/OS",
+    "version": "edge",
+    "id": "vmseal",
+    "build": {
+        "arch": "aarch64",
+        "out_dir": "iso/",
+        "overlay_dir": "apkovl/",
+        "live_packages": [
+            "alpine-base",
+            "busybox",
+            "dhcpcd",
+            "doas",
+            "e2fsprogs",
+            "kbd-bkeymaps",
+            "openssl",
+            "tzdata"
+        ],
+        "repositories": [
+            "https://packages.vmseal.org/main",
+            "https://dl-cdn.alpinelinux.org/alpine/v3.24/main",
+            "https://dl-cdn.alpinelinux.org/alpine/v3.24/community"
+        ],
+        "kernel": {
+            "cmdline": "modules=loop,squashfs,sd-mod,usb-storage quiet console=tty0",
+            "features": ["ata", "base", "bootchart", "cdrom", "dhcp", "ext4", "mmc", "scsi", "squashfs", "usb", "virtio"]
+        },
+        "grub": {
+            "timeout": 0,
+            "format": "arm64-efi",
+            "image": "bootaa64.efi",
+            "mods": [
+                "all_video",
+                "disk",
+                "part_gpt",
+                "part_msdos",
+                "linux",
+                "normal",
+                "configfile",
+                "search",
+                "search_label",
+                "efi_gop",
+                "fat",
+                "iso9660",
+                "cat",
+                "echo",
+                "ls",
+                "test",
+                "true",
+                "help",
+                "gzio"
+            ]
+        }
+    }
+}
+

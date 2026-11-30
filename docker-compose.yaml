@@ -1,49 +1,33 @@
 services:
-    abuild-checksum:
-        build: 
-            context: .
-            dockerfile: ./docker/abuild/Dockerfile
-        volumes:
-            - repo:/VMSealOS
-        command: ["abuild", "checksum"]
-        working_dir: /VMSealOS/aports/main/linux-vmseal
-    abuild-build:
+    sync:
         build:
             context: .
-            dockerfile: ./docker/abuild/Dockerfile
+            dockerfile: ./Dockerfile.abuild
         volumes:
-            - repo:/VMSealOS
-            - packages:/home/developer/packages
-        command: "sh -c 'abuild deps && abuild -r'"
-        working_dir: /VMSealOS/aports/main/linux-vmseal
-    kernel-config:
+            - .:/VMSealOS
+            - ./scripts:/scripts
+        command: ["/scripts/sync.zsh"]
+    build:
+        build:
+            context: .
+            dockerfile: ./Dockerfile.abuild
+        volumes:
+            - ./scripts:/scripts
+        command: ["/scripts/kbuild.zsh"]
+    nconfig:
         build: 
             context: .
-            dockerfile: ./docker/abuild/Dockerfile
+            dockerfile: ./Dockerfile.nconfig
         volumes:
-            - repo:/VMSealOS
-        command: "sh -c 'cp ../../$KCONFIG_FILENAME .config && cd ../.. && abuild deps && cd - && ARCH=$K_ARCH make nconfig'"
-        working_dir: /VMSealOS/aports/main/linux-vmseal/src/linux-7.3
+            - ./scripts:/scripts
+        command: ["/scripts/nconfig.zsh"]
         tty: true
         stdin_open: true
         attach: false
-    abuild-setup-only:
+    mkiso:
         build:
             context: .
-            dockerfile: ./docker/abuild/Dockerfile
+            dockerfile: ./Dockerfile.mkiso
         volumes:
-            - repo:/VMSealOS
-        command: "sh -c 'abuild fetch && abuild unpack && abuild prepare'"
-        working_dir: /VMSealOS/aports/main/linux-vmseal
-    mkimage:
-        build:
-            context: .
-            dockerfile: ./docker/mkimage/Dockerfile
-        volumes:
-            - iso:/ISO
-        command: "sh -c './mkimage.sh --profile vmseal --outdir ./iso --repository https://packages.vmseal.org/main --repository https://dl-cdn.alpinelinux.org/alpine/v3.24/main'"
- 
-volumes:
-    repo:
-    packages:
-    iso:
+            - ./scripts:/scripts
+        command: ["/scripts/mkiso.zsh"]

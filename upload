@@ -1,0 +1,170 @@
+#!/usr/bin/env zsh
+
+SCRIPT_PATH="${0:A}"
+SCRIPT_DIR="$(dirname "${0:A}")"
+PROG="$0"
+
+CURL_SB_PROFILE=$(cat <<EOF
+(version 1)
+(deny default)
+
+(import "system.sb")
+
+(allow file-read*
+    (subpath "/System")
+    (subpath "/Library")
+    (subpath "/opt/homebrew")
+    (subpath "/usr")
+    (subpath "/bin")
+    
+    (subpath "/etc")
+    (subpath "/private/etc")
+    
+    (literal "/dev/null")
+
+    (subpath "$SCRIPT_DIR/packages")
+    (subpath "$SCRIPT_DIR/iso")
+)
+
+(allow file-write* (literal "/dev/null"))
+(allow file-ioctl  (literal "/dev/null"))
+
+(allow sysctl-read)
+
+(allow process-exec
+    (literal "/opt/homebrew/opt/curl/bin/curl")
+    (subpath "/opt/homebrew/Cellar")
+)
+
+(allow signal (target same-sandbox))
+(allow process-info*)
+
+(allow network-outbound
+    (literal "/private/var/run/mDNSResponder")
+    (remote tcp)
+    (remote udp)
+)
+EOF
+)
+
+function r2 {
+    local bucket_name="$1"
+
+    url=""
+    
+    if [ -z "$CLOUDFLARE_R2_PAT" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+        printf 'Missing required $CLOUDFLARE_R2_PAT or $CLOUDFLARE_ACCOUNT_ID constants.\n'
+        return 1
+    fi
+
+    HOMEBREW_CURL='/opt/homebrew/opt/curl/bin/curl'
+    BASE_URL="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets"
+
+    if [ ! -e "$HOMEBREW_CURL" ]; then
+        printf "You need to use Homebrew's build of cURL for sandboxing to work properly.\n"
+        return 1
+    fi
+
+
+    args=("-H" "Authorization: Bearer $CLOUDFLARE_R2_PAT")
+    args+=("-H" "cf-r2-jurisdiction: eu")
+    content_type=""
+
+    if [[ $2 =~ ^(un)?lock$ ]]; then
+
+        payload='{"rules": [{"id": "lock", "condition": {"type": "Indefinite"}, "enabled": true, "prefix": ""}]}'
+
+        if [[ $2 == "unlock" ]]; then
+            payload='{"rules": [{"id": "lock", "condition": {"type": "Indefinite"}, "enabled": false, "prefix": ""}]}'
+        fi
+
+        url="$BASE_URL/$bucket_name/lock"
+        args+=("-X" "PUT")
+        args+=("-d" "$payload")
+
+        content_type="application/json"
+    elif [[ $2 == "object" ]]; then
+        if [[ -z "$3" ]]; then
+            printf "arguments are incomplete\n"
+            return 1
+        fi
+
+        case "$3" in
+            list)
+                url="$BASE_URL/$bucket_name/objects"
+                ;;
+            upload)
+                if [[ -z "$4" || -z "$5" ]]; then
+                    printf "an object key and path needs to be provided, respectively\n"
+                    return 1
+                fi
+
+                url="$BASE_URL/$bucket_name/objects/$4"
+                args+=("-X" "PUT")
+                args+=("--data-binary" "@$5")
+                content_type="application/octet-stream"
+                ;;
+            remove)
+                if [[ -z "$4" ]]; then
+                    printf "an object key needs to be provided\n"
+                    return 1
+                fi
+            
+                url="$BASE_URL/$bucket_name/objects/$4"
+                args+=("-X" "DELETE")
+                ;;
+            *)
+                printf "bad action: $3\n"
+                return 1
+                ;;
+        esac
+    else
+        printf "invalid action: $2\n" && return 1
+    fi
+
+    args+=("-H" "Content-Type: $content_type")
+    args+=("-s")
+
+    sandbox-exec -p "$CURL_SB_PROFILE" "$HOMEBREW_CURL" "$url" ${args[@]}
+}
+
+function upload {
+    local bucket="$1"
+    local directory="$2"
+    local objects
+    objects="$(r2 "$bucket" object list)"
+
+    r2 "$bucket" unlock 1>/dev/null
+
+    local keys
+    keys=($(echo "$objects" | jq -r '.result[].key' | tr $'\n' ' '))
+
+    for key in "${keys[@]}"; do
+        r2 "$bucket" object remove "$key" 1>/dev/null 
+    done
+
+    prefix="$SCRIPT_DIR/$directory/"
+    for asset in "$SCRIPT_DIR"/"$directory"/**/*; do
+        # directories aren't supported
+        [[ -d "$asset" ]] && continue
+
+        key="${asset##$prefix}"
+        printf "Deploying: '%s'\n" "$key"
+        
+        r2 "$bucket" object upload "$key" "$asset" 1>/dev/null 
+    done
+
+    r2 "$bucket" lock 1>/dev/null 
+}
+
+function main {
+    case "$1" in
+        --packages|-P)
+            upload 'packages' 'packages' ;;
+        --iso|-I)
+            upload 'images' 'iso' ;;
+    esac
+}
+
+main "$@"
+
