@@ -98,10 +98,11 @@ function command::clean {
 }
 
 function command::kernel::config {
-    local service='nconfig'
+    docker compose     up nconfig --detach
+    docker compose attach nconfig
 
-    docker compose     up "$service" --detach
-    docker compose attach "$service"
+    docker compose cp nconfig:/VMSealOS/aports/main/linux-vmseal/src/linux-7.3/.config \
+        "$SCRIPT_DIR"/aports/main/linux-vmseal/vmseal.aarch64.config
 }
 
 function command::kernel::build {
