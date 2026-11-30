@@ -1,0 +1,17 @@
+FROM alpine:latest
+
+WORKDIR /VMSealOS
+COPY . .
+
+RUN adduser developer -Ss /bin/sh                   && \
+    apk add --no-cache                                 \
+        zsh                                            \
+        jq                                             \
+        alpine-sdk                                     \
+        ncurses-dev                                 && \
+    addgroup developer abuild                       && \
+    addgroup developer wheel                        && \
+    chown -R developer:abuild /VMSealOS             && \
+    chown -R developer:abuild /home/developer
+
+USER developer

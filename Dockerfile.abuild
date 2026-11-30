@@ -5,9 +5,10 @@ COPY . .
 
 RUN adduser developer -Ss /bin/sh      && \
     apk add --no-cache                    \
+        zsh                               \
+        jq                                \
         alpine-sdk                        \
-        doas                              \
-        ncurses-dev                    && \
+        doas                           && \
     addgroup developer abuild          && \
     addgroup developer wheel           && \
     mkdir /home/developer/.abuild         \
@@ -22,3 +23,4 @@ RUN adduser developer -Ss /bin/sh      && \
     cp /VMSealOS/keys/*.pub /etc/apk/keys
 
 USER developer
+

@@ -1,14 +1,17 @@
 FROM alpine:latest
 
-WORKDIR /ISO
+WORKDIR /VMSealOS
 
-COPY ./mkimage /ISO
-COPY ./keys /keys
+COPY . .
+
 COPY ./patches /patches
-
+COPY ./keys /keys
 
 RUN adduser developer -Ss /bin/sh      && \
     apk add --no-cache                    \
+        zsh                               \
+        python3                           \
+        jq                                \
         abuild                            \
         doas                              \
         xorriso                           \
@@ -23,15 +26,14 @@ RUN adduser developer -Ss /bin/sh      && \
         /patches/update-kernel.patch   && \
     echo 'permit nopass :wheel'           \
         > /etc/doas.conf               && \
-    echo 'PACKAGER_PRIVKEY=/keys/release.rsa'     \
-        > /etc/abuild.conf                     && \
-    chown -R developer:abuild /ISO             && \
-    chown -R developer:abuild /keys            && \
-    chown -R developer:abuild /home/developer  && \
-    mkdir -p /etc/apk/keys                     && \
-    cp /keys/*.pub /etc/apk/keys               && \
-    echo 'https://packages.vmseal.org/main'       \
-        >> /etc/apk/repositories               && \
+    echo 'PACKAGER_PRIVKEY=/VMSealOS/keys/release.rsa'    \
+        > /etc/abuild.conf                             && \
+    chown -R developer:abuild /VMSealOS                && \
+    chown -R developer:abuild /home/developer          && \
+    mkdir -p /etc/apk/keys                             && \
+    cp /keys/*.pub /etc/apk/keys                       && \
+    echo 'https://packages.vmseal.org/main'               \
+        >> /etc/apk/repositories                       && \
     apk update
 
 USER developer

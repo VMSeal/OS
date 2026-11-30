@@ -1,0 +1,94 @@
+#!/bin/sh
+
+set -o errexit
+set -o nounset
+
+## Do not re-run installer
+rm -f /etc/local.d/livesetup.start
+rm -f /etc/runlevels/default/local
+## =======================
+
+## Install to disk
+ERASE_DISKS=/dev/vdb setup-alpine -ef /etc/installer/ANSWERSFILE
+## ===============
+
+## Mount new disk's FS and install configuration files onto it
+mount /dev/vdb3 /mnt
+
+### os-release
+cat > /mnt/etc/os-release <<EOF
+NAME="VMSeal/OS"
+ID=alpine-vmseal
+VERSION_ID=edge
+PRETTY_NAME="VMSeal/OS"
+HOME_URL="https://vmseal.org"
+BUG_REPORT_URL="https://github.com/VMSeal/OS/issues"
+EOF
+
+### MOTD
+cat > /mnt/etc/motd <<EOF
+Welcome to VMSeal/OS!
+
+VMSeal/OS is derived from Alpine Linux, and hence supports all of Alpine's
+tools and utilities like APK, etc.
+EOF
+
+### doas.conf
+cat > /mnt/etc/doas.conf <<EOF
+permit nopass :wheel cmd /sbin/reboot
+permit nopass :wheel cmd /sbin/poweroff
+permit nopass :wheel cmd /sbin/apk args update
+permit nopass :wheel cmd /sbin/apk args upgrade
+EOF
+
+### sysctl hardening
+cat > /mnt/etc/sysctl.conf <<EOF
+kernel.kptr_restrict = 2
+kernel.yama.ptrace_scope = 3
+EOF
+
+### /etc/hostname
+cp /etc/hostname /mnt/etc/hostname
+
+### Xfce
+mkdir -p /mnt/etc/lightdm
+cat > /mnt/etc/lightdm/lightdm.conf <<EOF
+[LightDM]
+# ...
+
+[Seat:*]
+autologin-user=vmseal
+autologin-user-timeout=0
+autologin-in-background=false
+autologin-session=xfce
+EOF
+
+## postinstall script which runs on the first boot
+
+mkdir -p /mnt/etc/runlevels/default
+mkdir -p /mnt/etc/local.d
+
+rc-update add local
+cp /etc/runlevels/default/local /mnt/etc/runlevels/default/local
+
+cat > /mnt/etc/local.d/postinstall.start <<EOF
+#!/bin/sh
+
+set -o errexit
+set -o nounset
+
+rm -f /etc/local.d/postinstall.start
+rm -f /etc/runlevels/default/local
+
+passwd -l root   || true
+passwd -l vmseal || true
+
+BROWSER=chromium setup-desktop xfce
+/sbin/reboot
+EOF
+
+chmod +x /mnt/etc/local.d/postinstall.start
+
+## clean up
+umount /mnt
+/sbin/poweroff # DO NOT use /sbin/reboot; VZ.framework does not trigger guestDidStop when it's used!

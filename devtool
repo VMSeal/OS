@@ -1,0 +1,169 @@
+#!/usr/bin/env zsh
+
+set -e
+
+REQUIRED_PROGRAMS=('docker')
+SCRIPT_PATH="${0:A}"
+SCRIPT_DIR="$(dirname "${0:A}")"
+PROG="$0"
+
+source "$SCRIPT_DIR"/.env
+
+if [ -f "$SCRIPT_DIR"/.secrets.env ]; then
+    source "$SCRIPT_DIR"/.secrets.env
+else
+    touch "$SCRIPT_DIR"/.secrets.env
+    printf 'warning: no secrets were found; please add them to .secrets.env for %s to use them\n' "$PROG"
+fi
+
+for requirement in $REQUIRED_PROGRAMS; do
+    command -v "$requirement" &> /dev/null || {
+        printf 'Missing required program: %s\n' "$requirement" && exit 1
+    }
+done
+
+function util::get_commands {
+    # yes, this is an ugly metaprogramming hack so we don't need to hardcode the arguments.
+    grep '^function command::' "$SCRIPT_PATH" \
+        | cut -d ' ' -f 2   \
+        | cut -d ':' -f 3-  \
+        | cut -d ':' -f 1,3 \
+        | tr $'\n' ' '
+}
+
+function TRAPZERR TRAPEXIT {
+    for key_file in "$SCRIPT_DIR"/keys/*; do
+        local parts=($(echo "$key_file" | tr '.' ' '))
+
+        if [[ "${parts[-1]}" != "pub" ]]; then
+            rm -f "$key_file"
+        fi
+    done
+}
+
+function help {
+    cmds=($(util::get_commands))
+
+    printf 'Usage: '
+
+    for cmd in $cmds; do
+        printf '%s %s' "$PROG" "${cmd//:/ }"
+        printf "\n       "
+    done
+
+    printf '\n'
+    printf 'About: %s is a compatibility layer which provides an interface for building & ISOs.\n' "$PROG"
+}
+
+function command::sync {
+    docker compose up sync
+}
+
+function command::clean {
+    docker compose down --remove-orphans &> /dev/null || true
+    docker compose rm   --stop   --force &> /dev/null || true
+    docker network rm os_default --force &> /dev/null || true
+
+    images=($(docker image ls --format 'json' | jq '.Repository' --raw-output | tr $'\n' ' '))
+    images_to_delete=()
+
+    if [[ ${#images[@]} -gt 0 && -n $1 && $1 == "-I" ]]; then
+        for image in $images; do
+            if [[ $image =~ ^os-* ]]; then
+                images_to_delete+=("$image")
+            fi
+        done
+
+        docker image rm --force ${images_to_delete[@]} &> /dev/null || true
+    fi
+    
+    for volume in os_repo os_packages os_iso; do 
+        docker volume rm --force "$volume" &> /dev/null || true
+    done
+
+    rm -rf "$SCRIPT_DIR"/iso
+    rm -rf "$SCRIPT_DIR"/packages
+
+    for entry in "$SCRIPT_DIR"/aports/main/linux-vmseal/*; do
+        local filename="$(basename "$entry")"
+
+        case "$filename" in
+            APKBUILD) ;;
+            *.config) ;;
+            *)
+                rm -rf "$entry"
+                ;;
+        esac
+    done
+}
+
+function command::kernel::config {
+    local service='nconfig'
+
+    docker compose     up "$service" --detach
+    docker compose attach "$service"
+}
+
+function command::kernel::build {
+    docker compose up build 
+    
+    if [ -d "$SCRIPT_DIR"/packages ]; then
+        rm -rf "$SCRIPT_DIR"/packages
+    else
+        mkdir "$SCRIPT_DIR"/packages
+    fi
+
+    docker compose cp build:/home/developer/packages/main "$SCRIPT_DIR"/packages
+}
+
+function command::iso::build {
+    local outdir
+    outdir="$(jq -rM '.build.out_dir'<"$SCRIPT_DIR"/manifest.json)"
+
+    rm -rf "$SCRIPT_DIR"/iso
+
+    docker compose up mkiso
+    docker compose cp mkiso:/VMSealOS/"$outdir" "$SCRIPT_DIR"
+   
+    checksum="$(sha256sum "$SCRIPT_DIR"/iso/*.iso | cut -d ' ' -f 1)"
+    mv "$SCRIPT_DIR"/iso/*.iso "$SCRIPT_DIR"/iso/vmseal.iso
+
+    if [[ "$checksum" != "$(sha256sum "$SCRIPT_DIR"/iso/vmseal.iso | cut -d ' ' -f 1)" ]]; then
+        printf 'ISO file corrupted after rename\n'
+        exit 1
+    fi
+
+    printf 'Checksum: "%s"\n' "$checksum"
+    ssh-keygen -Y sign -f "$VMSEAL_OS_SIGNING_KEY_FILE" -n file "$SCRIPT_DIR"/iso/vmseal.iso
+}
+
+function main {
+    # Start OrbStack if used for containers.
+    if command -v orb &> /dev/null && [[ "$(orb status)" == "Stopped" ]]; then
+        orb start
+    fi
+
+    [ ! -d "$SCRIPT_DIR"/keys ] && mkdir "$SCRIPT_DIR"/keys
+    cp "$ABUILD_SIGNING_KEY_FILE"     "$SCRIPT_DIR"/keys/
+    cp "$ABUILD_SIGNING_KEY_FILE.pub" "$SCRIPT_DIR"/keys/
+
+    if [[ $# -lt 1 ]]; then
+        help && exit 1
+    fi
+
+    rest_args="${@:2}"
+    cmd="command::$1"
+
+    if [[ $2 =~ ^[a-z]+$ ]]; then
+        cmd="$cmd::$2"
+        rest_args="${@:3}"
+    fi
+
+    if ! which "$cmd" &> /dev/null; then
+        help && exit 1
+    fi
+
+    "$cmd" $rest_args
+}
+
+main "$@"
