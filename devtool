@@ -56,7 +56,16 @@ function help {
 }
 
 function command::sync {
-    docker compose up sync
+
+    local checksum_only=
+
+    case "$1" in
+        --checksum-only|-C)
+            checksum_only='true'
+            ;;
+    esac
+
+    CHECKSUM_ONLY=$checksum_only docker compose up sync
 }
 
 function command::clean {

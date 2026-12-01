@@ -7,6 +7,8 @@ services:
             - .:/VMSealOS
             - ./scripts:/scripts
         command: ["/scripts/sync.zsh"]
+        environment:
+            - CHECKSUM_ONLY
     build:
         build:
             context: .
