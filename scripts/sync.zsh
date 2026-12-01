@@ -7,7 +7,7 @@ function main {
     local config_checksum="$(sha512sum "$base_path/vmseal.aarch64.config" | cut -d ' ' -f1)"
     local checksum_only=
     
-    if [[ $1 == "--checksum-only" ]]; then
+    if [[ $CHECKSUM_ONLY == 'true' ]]; then
         checksum_only=true
     fi
 
