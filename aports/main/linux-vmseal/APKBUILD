@@ -2,7 +2,7 @@
 
 _flavor=vmseal
 pkgname=linux-$_flavor
-pkgver=7.3.6
+pkgver=7.3.7
 _kernver=${pkgver%.*}
 pkgrel=0
 pkgdesc="VMSeal's Linux kernel"
